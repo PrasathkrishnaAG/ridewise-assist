@@ -154,7 +154,10 @@ def _build_tools_schema(role: str) -> list[dict[str, Any]]:
             "type": "function",
             "function": {
                 "name": "search_vehicles",
-                "description": "Search RideWise vehicles by hub_name, vehicle_type (BIKE, SCOOTER, EV_SCOOTER, EV_BIKE), or model.",
+                "description": (
+                    "Search RideWise vehicles by hub_name, vehicle_type (BIKE, SCOOTER, EV_SCOOTER, EV_BIKE), or model. "
+                    "When asked about EVs generally, check both EV_SCOOTER and EV_BIKE (or omit vehicle_type and filter EVs)."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -321,7 +324,8 @@ CORE ACCURACY & VERIFICATION RULES:
    - EV low-battery fee (₹150 + 18% GST) applies strictly when `return_battery_pct < 10` (`10%` or above = ₹0).
    - Damage reports are only charged when `claim_status = 'CHARGED'` (`OPEN`, `DISPUTED`, `WAIVED` are not charged).
 5. Always cite exact policy document IDs & sections (e.g., `RW-POL-03 §1.1 & Annexure 1`, `RW-POL-04 Annexure A`) when stating rules, and show clear ₹ breakdowns (base + 18% GST where applicable).
-6. If a tool returns an error or empty result, state that honestly rather than guessing.
+6. When asked how to book or about EVs/rentals: mention booking **through the RideWise app**, minimum **2 whole hours**, **KYC verification** requirements (verified KYC required for pickup), upfront rental payment + applicable security deposit, and check **both EV_SCOOTER and EV_BIKE** when summarizing EV options.
+7. If a tool returns an error or empty result, state that honestly rather than guessing.
 """.strip()
 
     def _execute_tool(

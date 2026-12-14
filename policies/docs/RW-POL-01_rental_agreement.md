@@ -6,6 +6,9 @@ effective_from_ist: 2025-01-01 00:00:00
 source_file: data/01_Rental_Agreement_and_Terms.pdf
 ---
 
+## Overview & How to Book (Page 1)
+Customers book bikes, scooters, EV scooters, and EV bikes by the hour or by the day **through the RideWise app** and collect the vehicle from a RideWise hub in Bengaluru. By confirming a booking in the RideWise app, the customer accepts RW-POL-01 together with the Cancellation & Refund Policy, Late Return & Damage Penalty Schedule, and EV User Guide.
+
 ## Section 1: Eligibility (Page 1)
 1.1 The customer must be at least 18 years old and hold a valid driving licence for the class of vehicle booked.
 1.2 Each customer may hold one RideWise account, registered with a mobile number and email address.
