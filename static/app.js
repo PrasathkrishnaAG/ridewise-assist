@@ -19,6 +19,7 @@
   const modelText = document.getElementById('model-text');
   const newChatBtn = document.getElementById('new-chat-btn');
   const logoutBtn = document.getElementById('logout-btn');
+  const sidebarAvatar = document.getElementById('sidebar-avatar');
   const sidebarRoleBadge = document.getElementById('sidebar-role-badge');
   const sidebarName = document.getElementById('sidebar-name');
   const sidebarMeta = document.getElementById('sidebar-meta');
@@ -66,6 +67,13 @@
   tabCustomer.addEventListener('click', () => setLoginRole('customer'));
   tabAgent.addEventListener('click', () => setLoginRole('support_agent'));
 
+  document.querySelectorAll('[data-cust-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      customerIdInput.value = btn.getAttribute('data-cust-id') || '';
+      customerIdInput.focus();
+    });
+  });
+
   fillDemoAgentBtn.addEventListener('click', () => {
     agentPassInput.value = 'ridewise-ops';
     agentPassInput.focus();
@@ -78,9 +86,8 @@
     togglePassBtn.textContent = isPw ? 'Hide' : 'Show';
   });
 
-  // Safe DOM-based inline markdown formatter (never uses innerHTML on untrusted text)
   function appendInlineFormatted(parent, text) {
-    const pattern = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+    const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
     let lastIndex = 0;
     let match;
     while ((match = pattern.exec(text)) !== null) {
@@ -92,6 +99,10 @@
         const strong = document.createElement('strong');
         strong.textContent = token.slice(2, -2);
         parent.appendChild(strong);
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        const em = document.createElement('em');
+        em.textContent = token.slice(1, -1);
+        parent.appendChild(em);
       } else if (token.startsWith('`') && token.endsWith('`')) {
         const code = document.createElement('code');
         code.textContent = token.slice(1, -1);
@@ -104,10 +115,48 @@
     }
   }
 
+  function renderMarkdownTable(tableLines) {
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    const table = document.createElement('table');
+    table.className = 'md-table';
+
+    const parseRow = (line) =>
+      line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+
+    const headers = parseRow(tableLines[0]);
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    for (const h of headers) {
+      const th = document.createElement('th');
+      appendInlineFormatted(th, h);
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (let i = 1; i < tableLines.length; i++) {
+      const cells = parseRow(tableLines[i]);
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+      const tr = document.createElement('tr');
+      for (const c of cells) {
+        const td = document.createElement('td');
+        appendInlineFormatted(td, c);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
   function renderFormattedText(container, text) {
     const lines = String(text || '').split('\n');
     let listEl = null;
     let codeBlock = null;
+    let tableBuffer = [];
 
     const flushList = () => {
       if (listEl) {
@@ -116,10 +165,24 @@
       }
     };
 
+    const flushTable = () => {
+      if (tableBuffer.length >= 2) {
+        container.appendChild(renderMarkdownTable(tableBuffer));
+      } else {
+        for (const tl of tableBuffer) {
+          const p = document.createElement('p');
+          appendInlineFormatted(p, tl);
+          container.appendChild(p);
+        }
+      }
+      tableBuffer = [];
+    };
+
     for (const rawLine of lines) {
       const line = rawLine.trimEnd();
       if (line.startsWith('```')) {
         flushList();
+        flushTable();
         if (!codeBlock) {
           codeBlock = document.createElement('pre');
         } else {
@@ -132,9 +195,25 @@
         codeBlock.textContent += (codeBlock.textContent ? '\n' : '') + rawLine;
         continue;
       }
+
+      if (/^\s*\|.*\|\s*$/.test(line)) {
+        flushList();
+        tableBuffer.push(line.trim());
+        continue;
+      } else if (tableBuffer.length) {
+        flushTable();
+      }
+
+      const headingMatch = line.match(/^(#{1,4})\s+(.*)$/);
       const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
       const numMatch = line.match(/^\s*\d+\.\s+(.*)$/);
-      if (bulletMatch || numMatch) {
+
+      if (headingMatch) {
+        flushList();
+        const h = document.createElement(headingMatch[1].length <= 3 ? 'h3' : 'h4');
+        appendInlineFormatted(h, headingMatch[2]);
+        container.appendChild(h);
+      } else if (bulletMatch || numMatch) {
         const tag = bulletMatch ? 'ul' : 'ol';
         if (!listEl || listEl.tagName.toLowerCase() !== tag) {
           flushList();
@@ -152,24 +231,66 @@
       }
     }
     flushList();
+    flushTable();
     if (codeBlock) container.appendChild(codeBlock);
   }
 
-  function addMessage(role, content, verification = [], citations = []) {
+  function addMessage(role, content, verification = [], citations = [], isThinking = false) {
     const row = document.createElement('div');
     row.className = `msg-row ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = role === 'user' ? 'YOU' : 'RW';
+    row.appendChild(avatar);
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
 
+    const top = document.createElement('div');
+    top.className = 'bubble-top';
+
     const sender = document.createElement('div');
     sender.className = 'bubble-sender';
     sender.textContent = role === 'user' ? 'You' : 'RideWise Assist';
-    bubble.appendChild(sender);
+    top.appendChild(sender);
+
+    if (role === 'assistant' && !isThinking && content) {
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'copy-btn';
+      copyBtn.textContent = 'Copy';
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(content);
+          copyBtn.textContent = 'Copied ✓';
+          setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+        } catch (_) {}
+      });
+      top.appendChild(copyBtn);
+    }
+
+    bubble.appendChild(top);
 
     const body = document.createElement('div');
     body.className = 'bubble-body';
-    renderFormattedText(body, content);
+    if (isThinking) {
+      const wrap = document.createElement('div');
+      wrap.className = 'thinking-dots';
+      const dots = document.createElement('span');
+      dots.className = 'pulse-dots';
+      dots.appendChild(document.createElement('span'));
+      dots.appendChild(document.createElement('span'));
+      dots.appendChild(document.createElement('span'));
+      const label = document.createElement('span');
+      label.textContent = content;
+      wrap.appendChild(dots);
+      wrap.appendChild(label);
+      body.appendChild(wrap);
+    } else {
+      renderFormattedText(body, content);
+    }
     bubble.appendChild(body);
 
     if (role === 'assistant' && ((verification && verification.length) || (citations && citations.length))) {
@@ -224,15 +345,23 @@
     sidebarRoleBadge.textContent = isCust ? 'Customer' : 'Support Agent';
     sidebarRoleBadge.classList.toggle('agent', !isCust);
 
+    const initials = (session.display_name || session.customer_id || 'RW')
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => s[0] || '')
+      .join('')
+      .toUpperCase();
+    sidebarAvatar.textContent = initials || 'RW';
+
     if (isCust) {
       sidebarName.textContent = `${session.display_name || session.customer_id} (${session.customer_id})`;
       sidebarMeta.textContent = `${session.customer_tier || ''} Tier • KYC ${session.kyc_status || ''} • ${session.city || ''}`;
       entitlementBox.textContent = `Scoped strictly to ${session.customer_id}'s account, bookings, payments, damage reports, and published RideWise policies.`;
-      chatTitle.textContent = `Customer Support Session — ${session.customer_id}`;
+      chatTitle.textContent = `Customer Support — ${session.customer_id}`;
     } else {
       sidebarName.textContent = session.display_name || 'Support Agent';
       sidebarMeta.textContent = 'Operations & Support Desk Access';
-      entitlementBox.textContent = 'Operational read-only access across RideWise fleet, bookings, payments, damage reports, and policies. Customer PII is handled responsibly.';
+      entitlementBox.textContent = 'Operational read-only access across RideWise fleet, bookings, payments, damage reports, and policies. Customer PII handled responsibly.';
       chatTitle.textContent = 'Support Agent Operations Console';
     }
 
@@ -245,6 +374,7 @@
       btn.textContent = p;
       btn.addEventListener('click', () => {
         chatInput.value = p;
+        autoResizeInput();
         chatInput.focus();
       });
       samplePromptsEl.appendChild(btn);
@@ -252,6 +382,13 @@
 
     startNewConversation();
   }
+
+  function autoResizeInput() {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = `${Math.min(chatInput.scrollHeight, 150)}px`;
+  }
+
+  chatInput.addEventListener('input', autoResizeInput);
 
   async function startNewConversation() {
     conversationId = null;
@@ -262,9 +399,7 @@
         const data = await res.json();
         conversationId = data.conversation_id;
       }
-    } catch (_) {
-      // lazily created on first chat turn if needed
-    }
+    } catch (_) {}
     const greeting = currentSession.role === 'customer'
       ? `Hello **${currentSession.display_name || currentSession.customer_id}**! I can help with your bookings, payments, refunds, late return rules, EV charging guidelines, and damage reports. What would you like to check?`
       : `Welcome **${currentSession.display_name || 'Support Agent'}**! Ask me to audit bookings, check pending KYC/payments, verify cancellation v1/v2 refunds, or summarize hub operations.`;
@@ -301,7 +436,7 @@
       } else {
         renderSessionUI(data);
       }
-    } catch (err) {
+    } catch (_) {
       loginError.textContent = 'Unable to connect to RideWise server.';
       loginError.hidden = false;
     } finally {
@@ -333,9 +468,10 @@
     if (!text) return;
 
     chatInput.value = '';
+    autoResizeInput();
     sendBtn.disabled = true;
     addMessage('user', text);
-    const thinkingRow = addMessage('assistant', 'Checking RideWise records and policy documents...');
+    const thinkingRow = addMessage('assistant', 'Checking RideWise records and policy documents...', [], [], true);
 
     try {
       const res = await fetch('/api/chat', {
