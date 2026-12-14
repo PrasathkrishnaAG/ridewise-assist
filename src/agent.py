@@ -438,7 +438,7 @@ CORE ACCURACY & VERIFICATION RULES:
                     messages=messages,
                     tools=tools,
                     tool_choice="auto",
-                    reasoning_effort="none",
+                    extra_body={"reasoning_effort": "none"},
                     max_completion_tokens=1400,
                 )
             except (RateLimitError, APITimeoutError, APIConnectionError) as exc:

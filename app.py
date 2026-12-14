@@ -83,7 +83,7 @@ def get_session(rw_session: str | None = Cookie(default=None)) -> dict[str, Any]
         "model": agent.model,
     }
     if payload["role"] == "customer" and payload.get("customer_id"):
-        cust = db.verify_customer(payload["customer_id"])
+        cust = db.verify_customer_exists(payload["customer_id"])
         if cust:
             info["customer_tier"] = cust["customer_tier"]
             info["kyc_status"] = cust["kyc_status"]
@@ -97,7 +97,7 @@ def login(req: LoginRequest, response: Response) -> dict[str, Any]:
         cid = (req.customer_id or "").strip().upper()
         if not cid:
             raise HTTPException(status_code=400, detail="Please enter your customer_id (e.g., CUST0001).")
-        cust = db.verify_customer(cid)
+        cust = db.verify_customer_exists(cid)
         if not cust:
             raise HTTPException(status_code=404, detail=f"Customer '{cid}' was not found.")
         # Optional phone last-4 check if provided by user
