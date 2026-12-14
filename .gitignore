@@ -1,0 +1,21 @@
+# Secrets & environment
+.env
+.env.local
+sample_open_ai_wrapper.py
+**/sample_open_ai_wrapper.py
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Supporting caches / runtime logs
+.cache/
+logs/
+*.log
+
+# OS
+.DS_Store
