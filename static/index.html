@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RideWise Assist — Production AI Support</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <main id="login-view" class="login-shell" hidden>
+    <section class="login-card" aria-labelledby="login-heading">
+      <header class="login-brand">
+        <div class="brand-badge" aria-hidden="true">RW</div>
+        <div>
+          <h1 id="login-heading">RideWise Assist</h1>
+          <p class="muted">Bengaluru Two-Wheeler &amp; EV Rental Assistant</p>
+        </div>
+      </header>
+
+      <div class="role-tabs" role="tablist" aria-label="Sign in role">
+        <button id="tab-customer" type="button" role="tab" aria-selected="true" class="role-tab active">
+          Customer
+        </button>
+        <button id="tab-agent" type="button" role="tab" aria-selected="false" class="role-tab">
+          Support Agent
+        </button>
+      </div>
+
+      <form id="login-form" method="POST" novalidate>
+        <div id="customer-fields">
+          <div class="form-group">
+            <label for="customer-id">Customer ID <span aria-hidden="true">*</span></label>
+            <input
+              type="text"
+              id="customer-id"
+              name="customer_id"
+              placeholder="e.g., CUST0001"
+              autocorrect="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              enterkeyhint="next"
+              aria-describedby="cust-id-help"
+              required
+            >
+            <span id="cust-id-help" class="hint">Enter a registered RideWise Customer ID (CUST0001–CUST0200).</span>
+          </div>
+
+          <div class="form-group">
+            <label for="phone-last4">Phone Last 4 Digits (Optional)</label>
+            <input
+              type="text"
+              id="phone-last4"
+              name="phone_last4"
+              inputmode="numeric"
+              maxlength="4"
+              pattern="\d{4}"
+              placeholder="Leave blank for evaluator quick sign-in"
+              enterkeyhint="done"
+              aria-describedby="phone-help"
+            >
+            <span id="phone-help" class="hint">Optional 2-factor verification against the customer record.</span>
+          </div>
+        </div>
+
+        <div id="agent-fields" hidden>
+          <div class="form-group">
+            <label for="agent-id">Agent ID</label>
+            <input
+              type="text"
+              id="agent-id"
+              name="agent_id"
+              value="AGENT-OPS"
+              autocomplete="username"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="next"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="agent-passcode">Operations Passcode <span aria-hidden="true">*</span></label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="agent-passcode"
+                name="passcode"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                aria-describedby="agent-pass-help"
+              >
+              <button
+                type="button"
+                id="toggle-passcode"
+                class="icon-btn"
+                aria-pressed="false"
+                aria-label="Show passcode"
+              >Show</button>
+            </div>
+            <span id="agent-pass-help" class="hint">Local evaluator passcode: <code>ridewise-ops</code></span>
+          </div>
+        </div>
+
+        <div id="login-error" class="alert-error" role="alert" aria-live="polite" hidden></div>
+
+        <button type="submit" id="login-submit" class="btn-primary btn-full">
+          Sign In to RideWise Assist
+        </button>
+
+        <div id="quick-agent-wrap" class="quick-fill" hidden>
+          <button type="button" id="fill-demo-agent" class="btn-link">
+            Auto-fill evaluator Support Agent passcode
+          </button>
+        </div>
+      </form>
+
+      <footer class="login-footer">
+        <p><strong>Local &amp; Read-Only Data:</strong> Queries local <code>ridewise.db</code> &amp; policy docs with strict role-enforced isolation.</p>
+      </footer>
+    </section>
+  </main>
+
+  <!-- CHAT WORKSPACE VIEW -->
+  <div id="chat-view" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge sm" aria-hidden="true">RW</div>
+        <span class="brand-title">RideWise Assist</span>
+      </div>
+      <div class="topbar-right">
+        <span id="model-pill" class="status-pill">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="model-text">Model: gpt-6-luna • Connected</span>
+        </span>
+        <button type="button" id="new-chat-btn" class="btn-primary">+ New Conversation</button>
+        <button type="button" id="logout-btn" class="btn-secondary">Switch Role / Sign Out</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Session details and quick prompts">
+        <div class="side-section">
+          <h2>Active Session</h2>
+          <div id="session-card" class="session-card">
+            <div class="session-role-badge" id="sidebar-role-badge">Customer</div>
+            <div class="session-name" id="sidebar-name">—</div>
+            <div class="session-meta" id="sidebar-meta">—</div>
+          </div>
+        </div>
+
+        <div class="side-section">
+          <h2>Role Entitlements</h2>
+          <div class="info-box" id="entitlement-box">
+            Scoped strictly to your account and published RideWise policies.
+          </div>
+        </div>
+
+        <div class="side-section">
+          <h2>Sample Questions</h2>
+          <div id="sample-prompts" class="prompt-list"></div>
+        </div>
+      </aside>
+
+      <section class="chat-panel" aria-label="Conversation">
+        <div class="chat-header">
+          <div>
+            <h1 id="chat-title">Conversation</h1>
+            <p id="chat-subtitle" class="muted">Grounded in RideWise SQLite records and policy documents RW-POL-01 to RW-POL-05</p>
+          </div>
+        </div>
+
+        <div id="messages" class="messages" aria-live="polite"></div>
+
+        <form id="chat-form" class="composer" method="POST">
+          <label for="chat-input" class="visually-hidden">Message RideWise Assist</label>
+          <textarea
+            id="chat-input"
+            name="message"
+            rows="1"
+            placeholder="Ask about bookings, payments, refunds, late fees, EV rules, or operations..."
+            enterkeyhint="send"
+            required
+          ></textarea>
+          <button type="submit" id="send-btn" class="btn-primary">Send</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
