@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: ridewise-assist
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-6-luna
+      - key: RIDEWISE_DB_PATH
+        value: data/ridewise.db
+      - key: POLICY_STORE_PATH
+        value: policies/policy_chunks.json
+      - key: AGENT_DEMO_PASSCODE
+        value: ridewise-ops
+      - key: SESSION_SECRET
+        generateValue: true
